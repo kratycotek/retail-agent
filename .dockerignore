@@ -1,0 +1,14 @@
+.git
+.venv
+.env
+.sessions.json
+**/__pycache__
+.pytest_cache
+.home
+.sessions.tmp
+.secrets/
+.chats/
+.sessions.lock
+.traces/
+.decisions.jsonl
+credentials.json
