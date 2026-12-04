@@ -1,0 +1,5 @@
+[lint]
+extend-select = ["TID252"]
+
+[lint.flake8-tidy-imports]
+ban-relative-imports = "all"
