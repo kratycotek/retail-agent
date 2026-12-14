@@ -31,6 +31,9 @@
   --m-assistant: #2b6a4f;
   --m-user: #1f6a80;
   --m-result: #8a5a12;
+  --axis: #c2c9c5;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600;
+  --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -38,12 +41,18 @@
     --line: #2d3632; --accent: #7cc4a1; --accent-ink: #0f1a15; --tint: #1e2b25;
     --ok: #7cc4a1; --bad: #ec8b80; --warn: #e3b25d; --warn-tint: #2b2416;
     --m-system: #b9a2e8; --m-assistant: #7cc4a1; --m-user: #7cc3d6; --m-result: #e3b25d;
+    --axis: #4a5550;
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+    --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
     color-scheme: dark;
   }
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; }
+/* The body grows with the chat, so the sticky header has the whole page to stay pinned in. */
+html, body { margin: 0; }
+html { height: 100%; }
+body { min-height: 100%; }
 body { background: var(--bg); color: var(--ink); font: 17px/1.6 var(--body); }
 button { font: inherit; color: inherit; }
 code, .mono { font-family: var(--mono); font-size: 0.86em; }
@@ -77,6 +86,11 @@ main { max-width: 820px; margin: 0 auto; padding: 32px 20px 180px; }
   padding: 10px 16px; border-radius: 16px 16px 4px 16px; overflow-wrap: anywhere;
 }
 .a { margin-top: 18px; display: grid; gap: 14px; }
+/* Messages sent while the answer was being worked on, which steered it */
+.followups { display: grid; gap: 6px; justify-items: end; }
+.followups .q { font-size: 15px; padding: 7px 14px; border-radius: 14px 14px 4px 14px; }
+.followups .q small { display: block; font-size: 11.5px; color: var(--ink-faint); }
+.followups .q.queued { background: none; border: 1px dashed var(--line); }
 
 /* Trail of steps */
 .trail { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
@@ -96,6 +110,10 @@ main { max-width: 820px; margin: 0 auto; padding: 32px 20px 180px; }
 .trail .mark.ok { color: var(--ok); }
 .trail .mark.bad { color: var(--bad); }
 .trail .mark.wait { color: var(--ink-faint); }
+.trail .mark.think { color: var(--m-system); }
+.trail .mark.note { color: var(--ink-faint); }
+.trail .thought { font-style: italic; color: var(--ink-soft); font-size: 13.5px; overflow-wrap: anywhere; }
+.trail .detail pre.prose { font: 13.5px/1.55 var(--body); }
 .trail .call { font-family: var(--mono); font-size: 12.5px; color: var(--ink); overflow-wrap: anywhere; }
 .trail .call b { color: var(--accent); font-weight: 500; }
 .trail .res { color: var(--ink-faint); }
@@ -131,6 +149,12 @@ main { max-width: 820px; margin: 0 auto; padding: 32px 20px 180px; }
 .defs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .defs span:first-child { font-size: 13px; color: var(--ink-faint); margin-right: 2px; }
 .pill { font-size: 13px; background: var(--tint); color: var(--ink); border-radius: 999px; padding: 3px 10px; }
+/* The reply as it streams in, with a caret after the last word */
+.text.streaming > :last-child::after {
+  content: ""; display: inline-block; width: 0.5em; height: 1.05em; margin-left: 2px; vertical-align: -0.15em;
+  background: var(--accent); border-radius: 1px; animation: caret 1s steps(2, start) infinite;
+}
+@keyframes caret { to { visibility: hidden; } }
 .choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .choices button {
   border: 1.5px solid var(--accent); color: var(--accent); background: var(--surface);
@@ -144,6 +168,18 @@ main { max-width: 820px; margin: 0 auto; padding: 32px 20px 180px; }
 .chart svg { display: block; width: 100%; height: auto; }
 .chart text { font-family: var(--body); font-size: 12px; fill: var(--ink-faint); }
 .chart .val { fill: var(--ink-soft); font-size: 11.5px; }
+.chart .mark { fill: var(--ink-soft); font-size: 11.5px; font-weight: 700; }
+.chart .hit { fill: transparent; outline: none; cursor: crosshair; }
+.chart path[data-tip] { cursor: pointer; outline: none; }
+.chart path[data-tip]:hover, .chart path[data-tip]:focus-visible { opacity: 0.85; }
+.chart .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 14px 0; font-size: 13px; color: var(--ink-soft); }
+.chart .legend span { display: inline-flex; align-items: center; gap: 6px; }
+.viztip { position: fixed; z-index: 50; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+  border-radius: 8px; padding: 7px 10px; font-size: 13px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); font-variant-numeric: tabular-nums; }
+.viztip .tt { color: var(--ink-faint); margin-bottom: 3px; }
+.viztip div:not(.tt) { display: flex; align-items: center; gap: 7px; }
+.viztip i { width: 12px; }
+.viztip span { color: var(--ink-soft); }
 .card h4 .note { font: 400 13px var(--body); text-transform: none; letter-spacing: 0; margin-left: 6px; }
 .tablewrap { overflow-x: auto; }
 table.rows { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -152,6 +188,17 @@ table.rows td { padding: 8px 14px; border-bottom: 1px solid var(--line); white-s
 table.rows tr:last-child td { border-bottom: 0; }
 table.rows .num { text-align: right; }
 .more { border: 0; border-top: 1px solid var(--line); background: none; width: 100%; padding: 8px; font-size: 14px; color: var(--accent); cursor: pointer; }
+
+/* Usage: tokens and cost per model, time, and the plan's usage windows */
+.usage .foot { padding: 8px 14px 10px; font-size: 13px; color: var(--ink-faint); border-top: 1px solid var(--line); }
+.limits { display: grid; gap: 6px; padding: 4px 14px 12px; }
+.limit { display: grid; grid-template-columns: 8.5em minmax(60px, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; color: var(--ink-soft); }
+.meter { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--accent); }
+.limit.allowed_warning .meter span { background: var(--warn); }
+.limit.rejected .meter span { background: var(--bad); }
+.limit time { color: var(--ink-faint); font-size: 12px; }
+.warnings ul { margin: 4px 0 0; padding-left: 1.2em; }
 
 /* Footer under an answer */
 .meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--ink-faint); align-items: center; }
@@ -181,6 +228,20 @@ table.rows .num { text-align: right; }
 .msg .t-UserMessage { --mt: var(--m-user); }
 .msg .t-ResultMessage { --mt: var(--m-result); }
 .msg .t-RateLimitEvent { --mt: var(--warn); }
+/* Past chats: a drawer on the left listing this browser's chats, each one can be opened or forked */
+.chatlist {
+  position: fixed; top: 61px; left: 0; bottom: 0; z-index: 4; width: min(20rem, 100vw);
+  display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--line);
+}
+.chatlist[hidden] { display: none; }
+.chatlist-items { overflow: auto; padding: 8px; display: grid; gap: 2px; align-content: start; }
+.chatitem { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; border-radius: 10px; }
+.chatitem:hover, .chatitem.current { background: var(--tint); }
+.chatitem .open { background: none; border: 0; padding: 8px 10px; text-align: left; cursor: pointer; min-width: 0; }
+.chatitem .title { display: block; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chatitem .when { display: block; font-size: 12px; color: var(--ink-faint); }
+.chatitem .forkbtn { background: none; border: 1px solid transparent; border-radius: 999px; padding: 2px 10px; margin-right: 6px; font-size: 12.5px; color: var(--ink-soft); cursor: pointer; }
+.chatitem .forkbtn:hover { border-color: var(--accent); color: var(--accent); }
 /* The chat centres in the space left of the open panel; a phone has no room, so the panel covers it. */
 @media (min-width: 900px) {
   body.log-open main, body.log-open .bar { margin-left: max(0px, calc((100vw - 26rem - 820px) / 2)); margin-right: calc(26rem + max(0px, calc((100vw - 26rem - 820px) / 2))); }
@@ -217,11 +278,13 @@ textarea::placeholder { color: var(--ink-faint); }
 }
 .send:active:not(:disabled) { transform: scale(0.94); }
 .send:disabled { background: var(--tint); color: var(--ink-faint); cursor: default; }
+.send.stop { background: var(--ink); color: var(--bg); }
 .hint { max-width: 820px; margin: 10px auto 0; font-size: 12.5px; color: var(--ink-faint); text-align: center; opacity: 0.85; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   .live .dot { animation: none; }
+  .text.streaming > :last-child::after { animation: none; }
   .chev, .box, .send { transition: none; }
 }
 </style>
@@ -231,12 +294,19 @@ textarea::placeholder { color: var(--ink-faint); }
   <div class="bar">
     <div class="brand">Retail agent<i>.</i></div>
     <div class="spacer"></div>
+    <button class="ghost" id="chats" aria-expanded="false" aria-controls="chatlist">Chats</button>
+    <button class="ghost" id="fork" hidden title="Copy this chat into a new one that carries on separately">Fork</button>
     <button class="ghost" id="log" aria-expanded="false" aria-controls="msglog">SDK messages</button>
     <button class="ghost" id="new">New chat</button>
   </div>
 </header>
 
 <main id="chat"></main>
+
+<aside class="chatlist" id="chatlist" aria-label="Past chats" hidden>
+  <div class="msglog-head"><b>Chats</b><span>open one to carry on, or fork it</span></div>
+  <div class="chatlist-items" id="chatitems"></div>
+</aside>
 
 <aside class="msglog" id="msglog" aria-label="SDK messages" hidden>
   <div class="msglog-head"><b>SDK messages</b><span>as they arrive</span></div>
@@ -247,10 +317,11 @@ textarea::placeholder { color: var(--ink-faint); }
   <form class="box" id="form">
     <textarea id="input" name="question" rows="1" autocomplete="off" aria-label="Question" placeholder="Ask a question…"></textarea>
     <button class="send" id="send" aria-label="Send">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+      <svg class="icon-send" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+      <svg class="icon-stop" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" hidden><rect x="4" y="4" width="16" height="16" rx="3"/></svg>
     </button>
   </form>
-  <div class="hint">Open the steps to see how it got there.</div>
+  <div class="hint" id="hint">Open the steps to see how it got there.</div>
 </div>
 <div class="sr-only" id="status" role="status" aria-live="polite"></div>
 
@@ -318,7 +389,7 @@ function label(col) {
   const s = col.split("_").map((w) => WORDS[w.toLowerCase()] ?? w).join(" ");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
-const isMonth = (v, col) => col === "month" && Number.isInteger(v) && v >= 1 && v <= 12;
+const isMonth = (v, col) => /^month(_no|_num|_of_year)?$/.test(col) && Number.isInteger(v) && v >= 1 && v <= 12;
 function fmt(v, col = "") {
   if (v === null || v === undefined) return "–";
   if (isMonth(v, col)) return MONTHS[v - 1];
@@ -335,47 +406,207 @@ function niceStep(raw) {
   return power * ([1, 2, 2.5, 5, 10].find((m) => m * power >= raw) || 10);
 }
 
+/** Each series' values along the x axis: from several y columns, or one y split by `series`. */
+function chartData(rows, spec) {
+  const key = (v) => String(v);
+  const xs = [...new Map(rows.map((r) => [key(r[spec.x]), r[spec.x]])).values()];
+  const along = (subset, col) => {
+    const by = new Map(subset.map((r) => [key(r[spec.x]), r[col] === null ? null : Number(r[col])]));
+    return xs.map((x) => (by.has(key(x)) ? by.get(key(x)) : null));
+  };
+  const series = spec.series
+    ? [...new Set(rows.map((r) => key(r[spec.series])))].map((name) => ({
+        name, label: name, values: along(rows.filter((r) => key(r[spec.series]) === name), spec.y[0]),
+      }))
+    : spec.y.map((col) => ({ name: col, label: label(col), values: along(rows, col) }));
+  series.forEach((s, i) => Object.assign(s, { color: `var(--s${i + 1})`, dotted: (spec.dotted || []).includes(s.name) }));
+  return { xs, series, unit: spec.y[0] };
+}
+
+/** One tooltip's content, kept as data on the hit target and filled in with textContent on hover. */
+const tipAttr = (title, lines) => `data-tip="${escapeHtml(JSON.stringify({ title, lines }))}" tabindex="0"`;
+
+function legendHtml(series, kind) {
+  if (series.length < 2) return "";
+  const key = (s) => kind === "line"
+    ? `<svg width="18" height="8" aria-hidden="true"><line x1="1" x2="17" y1="4" y2="4" stroke="${s.color}" stroke-width="2" stroke-linecap="round" ${s.dotted ? 'stroke-dasharray="1 4"' : ""}/></svg>`
+    : `<svg width="10" height="10" aria-hidden="true"><rect width="10" height="10" rx="2" fill="${s.dotted ? "none" : s.color}" stroke="${s.color}" ${s.dotted ? 'stroke-dasharray="2 2"' : ""}/></svg>`;
+  return `<div class="legend">${series.map((s) => `<span>${key(s)}${escapeHtml(s.label)}${s.value !== undefined ? ` <b>${escapeHtml(s.value)}</b>` : ""}</span>`).join("")}</div>`;
+}
+
 /** Draw at the card's real width so labels keep their size on a phone instead of scaling down with the chart. */
 function chartSvg(rows, spec, width) {
-  const W = Math.max(280, Math.round(width)), H = 250, L = 52, R = 14, T = 22, B = 34;
-  const ycol = spec.y[0];
-  const xs = rows.map((r) => fmt(r[spec.x], spec.x));
-  const vals = rows.map((r) => Number(r[ycol]) || 0);
-  const step = niceStep(Math.max(...vals, 0) / 4);
-  const ticks = Math.max(1, Math.ceil(Math.max(...vals, 0) / step));
-  const max = step * ticks;
-  const sx = (W - L - R) / rows.length, sy = (v) => T + (H - T - B) * (1 - v / max);
-  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(label(ycol))} by ${escapeHtml(label(spec.x))}">`;
-  for (let i = 0; i <= ticks; i++) {
-    const v = step * i, y = sy(v);
-    svg += `<line x1="${L}" x2="${W - R}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L - 8}" y="${y + 4}" text-anchor="end">${compact(v)}</text>`;
+  return spec.type === "pie" ? pieChart(rows, spec, width) : axisChart(rows, spec, width);
+}
+
+function axisChart(rows, spec, width) {
+  const { xs, series, unit } = chartData(rows, spec);
+  const line = spec.type === "line";
+  const endLabels = line && series.length <= 4;
+  const W = Math.max(280, Math.round(width)), H = 260, L = 52, R = endLabels ? 58 : 14, T = 30, B = 34;
+  const all = series.flatMap((s) => s.values).filter((v) => v !== null);
+  const step = niceStep((Math.max(0, ...all) - Math.min(0, ...all)) / 4 || 1);
+  const top = Math.ceil(Math.max(0, ...all) / step) * step || step, bottom = Math.floor(Math.min(0, ...all) / step) * step;
+  const sx = (W - L - R) / xs.length, cx = (i) => L + sx * (i + 0.5);
+  const sy = (v) => T + (H - T - B) * (top - v) / (top - bottom);
+  const xText = (i) => fmt(xs[i], spec.x);
+  // Dates read as "26 Oct" along the axis; the tooltip keeps the full date.
+  const axisText = (i) => /^\d{4}-\d{2}-\d{2}/.test(xText(i)) ? `${+xText(i).slice(8, 10)} ${MONTHS[+xText(i).slice(5, 7) - 1]}` : xText(i);
+  const what = `${label(unit)} by ${label(spec.x)}`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(spec.title || what)}">`;
+  for (let v = bottom; v <= top + step / 2; v += step) {
+    svg += `<line x1="${L}" x2="${W - R}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--${v === 0 ? "axis" : "line"})"/><text x="${L - 8}" y="${sy(v) + 4}" text-anchor="end">${compact(v)}</text>`;
   }
-  const partial = (i) => spec.partial_last && i === vals.length - 1;
-  if (spec.type === "line") {
-    const pt = (i) => `${L + sx * (i + 0.5)},${sy(vals[i])}`;
-    const full = spec.partial_last ? vals.length - 1 : vals.length;
-    svg += `<polyline points="${vals.slice(0, full).map((_, i) => pt(i)).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>`;
-    if (spec.partial_last && full > 0) svg += `<polyline points="${pt(full - 1)} ${pt(full)}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 4"/>`;
-    vals.forEach((v, i) => {
-      svg += partial(i)
-        ? `<circle cx="${L + sx * (i + 0.5)}" cy="${sy(v)}" r="3.5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2"/>`
-        : `<circle cx="${L + sx * (i + 0.5)}" cy="${sy(v)}" r="3.5" fill="var(--accent)"/>`;
+  const partialAt = spec.partial_last ? xs.length - 1 : -1;
+  // Reference lines first, so the data draws over them.
+  for (const m of spec.markers || []) {
+    const i = xs.findIndex((x) => String(x) === String(m.x));
+    if (i >= 0 && !m.series) svg += `<line x1="${cx(i)}" x2="${cx(i)}" y1="${T - 4}" y2="${H - B}" stroke="var(--ink-faint)" stroke-dasharray="3 3"/><text class="mark" x="${Math.min(Math.max(cx(i), L + 30), W - R - 30)}" y="${T - 10}" text-anchor="middle">${escapeHtml(m.label)}</text>`;
+  }
+  if (line) {
+    series.forEach((s) => {
+      const pts = s.values.map((v, i) => (v === null ? null : `${cx(i)},${sy(v)}`));
+      const dash = s.dotted ? 'stroke-dasharray="1 5"' : "";
+      const full = pts.slice(0, partialAt >= 0 ? partialAt : pts.length).filter(Boolean);
+      svg += `<polyline points="${full.join(" ")}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${dash}/>`;
+      if (partialAt > 0 && pts[partialAt] && pts[partialAt - 1]) svg += `<polyline points="${pts[partialAt - 1]} ${pts[partialAt]}" fill="none" stroke="${s.color}" stroke-width="2" stroke-dasharray="5 4"/>`;
+      const last = s.values.findLastIndex((v) => v !== null);
+      if (last >= 0) svg += `<circle cx="${cx(last)}" cy="${sy(s.values[last])}" r="4" fill="${last === partialAt ? "var(--surface)" : s.color}" stroke="${last === partialAt ? s.color : "var(--surface)"}" stroke-width="2"/>`;
+    });
+    if (endLabels) {
+      // Values at the line ends, unless two would sit on top of each other.
+      const ends = series.map((s) => { const i = s.values.findLastIndex((v) => v !== null); return i < 0 ? null : { i, v: s.values[i] }; });
+      const ys = ends.filter(Boolean).map((e) => sy(e.v)).sort((a, b) => a - b);
+      if (ys.every((y, k) => k === 0 || y - ys[k - 1] >= 14)) ends.forEach((e) => {
+        if (e) svg += `<text class="val" x="${cx(e.i) + 8}" y="${sy(e.v) + 4}">${compact(e.v)}</text>`;
+      });
+    }
+    // One band per x: the crosshair snaps there, and the tooltip lists every series at it.
+    svg += `<line class="xhair" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--ink-faint)" visibility="hidden"/>`;
+    xs.forEach((_, i) => {
+      const lines = series.map((s) => [s.label, s.values[i] === null ? "–" : fmt(s.values[i], unit), s.color, s.dotted]);
+      svg += `<rect class="hit" x="${L + sx * i}" y="${T}" width="${sx}" height="${H - T - B}" data-cx="${cx(i)}" ${tipAttr(xText(i) + (i === partialAt ? " (not complete yet)" : ""), lines)}/>`;
     });
   } else {
-    const bw = Math.min(64, sx * 0.62);
-    vals.forEach((v, i) => {
-      const x = L + sx * i + (sx - bw) / 2;
-      const fill = partial(i) ? `fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3"` : `fill="var(--accent)"`;
-      svg += `<rect x="${x}" y="${sy(v)}" width="${bw}" height="${H - B - sy(v)}" rx="4" ${fill}/>`;
-      if (sx >= 44) svg += `<text class="val" x="${x + bw / 2}" y="${sy(v) - 6}" text-anchor="middle">${compact(v)}</text>`;
-    });
+    const n = series.length, gap = 2;
+    const bw = Math.max(2, Math.min(24, (sx * 0.8 - gap * (n - 1)) / n));
+    const group = n * bw + gap * (n - 1);
+    series.forEach((s, k) => s.values.forEach((v, i) => {
+      if (v === null) return;
+      const x = cx(i) - group / 2 + k * (bw + gap), y0 = sy(0), y1 = sy(v);
+      const r = Math.min(4, bw / 2, Math.abs(y0 - y1));
+      const up = v >= 0, h = Math.abs(y0 - y1);
+      // Rounded at the data end, square at the baseline.
+      const d = up
+        ? `M${x},${y0}V${y1 + r}Q${x},${y1} ${x + r},${y1}H${x + bw - r}Q${x + bw},${y1} ${x + bw},${y1 + r}V${y0}Z`
+        : `M${x},${y0}V${y1 - r}Q${x},${y1} ${x + r},${y1}H${x + bw - r}Q${x + bw},${y1} ${x + bw},${y1 - r}V${y0}Z`;
+      const outline = s.dotted || i === partialAt;
+      svg += `<path d="${h ? d : ""}" ${outline ? `fill="none" stroke="${s.color}" stroke-width="1.5" stroke-dasharray="${s.dotted ? "2 3" : "4 3"}"` : `fill="${s.color}"`}/>`;
+      if (n === 1 && sx >= 44) svg += `<text class="val" x="${x + bw / 2}" y="${up ? y1 - 6 : y1 + 14}" text-anchor="middle">${compact(v)}</text>`;
+      svg += `<rect class="hit" x="${x - gap / 2}" y="${T}" width="${bw + gap}" height="${H - T - B}" ${tipAttr(xText(i) + (i === partialAt ? " (not complete yet)" : ""), [[s.label, fmt(v, unit), s.color, s.dotted]])}/>`;
+    }));
   }
-  const every = Math.ceil(34 / sx);
-  xs.forEach((x, i) => {
-    if (i % every === 0) svg += `<text x="${L + sx * (i + 0.5)}" y="${H - 12}" text-anchor="middle">${escapeHtml(x)}</text>`;
+  // Callouts on a series' value, such as where sales peaked.
+  for (const m of spec.markers || []) {
+    const i = xs.findIndex((x) => String(x) === String(m.x)), s = series.find((s) => s.name === m.series);
+    if (i < 0 || !s || s.values[i] === null) continue;
+    const k = series.indexOf(s), n = series.length;
+    const x = line ? cx(i) : cx(i) - (n * Math.min(24, sx * 0.8 / n) + 2 * (n - 1)) / 2 + k * (Math.min(24, sx * 0.8 / n) + 2) + Math.min(24, sx * 0.8 / n) / 2;
+    const y = sy(s.values[i]), ly = Math.max(T - 10, y - 16);
+    svg += `<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="var(--ink-soft)" stroke-width="1.5"/>`
+      + `<text class="mark" x="${Math.min(Math.max(x, L + 40), W - R - 40)}" y="${ly}" text-anchor="middle">${escapeHtml(m.label)}</text>`;
+  }
+  // Along time, skip labels until they fit; across categories, name every bar, shortened to fit.
+  const charW = 6.6, widest = Math.max(...xs.map((_, i) => axisText(i).length)) * charW + 10;
+  const every = line ? Math.ceil(widest / sx) : 1, fits = Math.max(3, Math.floor((sx - 6) / charW));
+  xs.forEach((_, i) => {
+    const t = axisText(i);
+    if (i % every === 0) svg += `<text x="${cx(i)}" y="${H - 12}" text-anchor="middle">${escapeHtml(!line && t.length > fits ? t.slice(0, fits - 1) + "…" : t)}</text>`;
   });
-  return svg + "</svg>";
+  return legendHtml(series, line ? "line" : "bar") + svg + "</svg>";
 }
+
+/** A whole split into its parts: six slices at most, the smallest folded into "Other". */
+function pieChart(rows, spec, width) {
+  const col = spec.y[0];
+  let parts = rows.map((r) => ({ label: fmt(r[spec.x], spec.x), v: Number(r[col]) || 0 })).sort((a, b) => b.v - a.v);
+  if (parts.length > 6) parts = [...parts.slice(0, 5), { label: "Other", v: parts.slice(5).reduce((t, p) => t + p.v, 0) }];
+  const total = parts.reduce((t, p) => t + p.v, 0) || 1;
+  const W = Math.max(280, Math.round(width)), H = 220, r = 90, cx = Math.min(W / 2, 130), cy = H / 2;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(spec.title || `${label(col)} by ${label(spec.x)}`)}">`;
+  let a = -Math.PI / 2;
+  const series = parts.map((p, i) => {
+    const sweep = (p.v / total) * Math.PI * 2, b = a + sweep;
+    const pt = (t) => `${cx + r * Math.cos(t)},${cy + r * Math.sin(t)}`;
+    const color = `var(--s${i + 1})`, pct = `${((p.v / total) * 100).toFixed(1)}%`;
+    const d = sweep >= Math.PI * 2 - 1e-6
+      ? `M${cx - r},${cy}a${r},${r} 0 1,0 ${2 * r},0a${r},${r} 0 1,0 ${-2 * r},0`
+      : `M${cx},${cy}L${pt(a)}A${r},${r} 0 ${sweep > Math.PI ? 1 : 0},1 ${pt(b)}Z`;
+    svg += `<path d="${d}" fill="${color}" stroke="var(--surface)" stroke-width="2" stroke-linejoin="round" ${tipAttr(p.label, [[label(col), `${fmt(p.v, col)} · ${pct}`, color, false]])}/>`;
+    a = b;
+    return { label: p.label, color, value: pct };
+  });
+  // The list beside the pie names every slice with its share, so no slice needs a label of its own.
+  const lx = cx + r + 28;
+  if (W - lx >= 120) {
+    series.forEach((s, i) => {
+      const y = cy - (series.length * 22) / 2 + i * 22 + 14;
+      svg += `<rect x="${lx}" y="${y - 9}" width="10" height="10" rx="2" fill="${s.color}"/><text x="${lx + 16}" y="${y}">${escapeHtml(s.label.length > 22 ? s.label.slice(0, 21) + "…" : s.label)}</text><text class="val" x="${W - 14}" y="${y}" text-anchor="end">${escapeHtml(s.value)}</text>`;
+    });
+    return svg + "</svg>";
+  }
+  return legendHtml(series, "bar") + svg + "</svg>";
+}
+
+// One tooltip for every chart: values lead, series follow, filled with textContent.
+const viztip = document.createElement("div");
+viztip.className = "viztip";
+viztip.setAttribute("role", "tooltip");
+viztip.hidden = true;
+document.body.append(viztip);
+
+function showTip(target, x, y) {
+  const { title, lines } = JSON.parse(target.dataset.tip);
+  const head = document.createElement("div");
+  head.className = "tt";
+  head.textContent = title;
+  viztip.replaceChildren(head, ...lines.map(([name, value, color, dotted]) => {
+    const row = document.createElement("div");
+    const key = document.createElement("i");
+    key.style.borderTop = `2px ${dotted ? "dotted" : "solid"} ${color}`;
+    const val = document.createElement("b");
+    val.textContent = value;
+    const lab = document.createElement("span");
+    lab.textContent = name;
+    row.append(key, val, lab);
+    return row;
+  }));
+  viztip.hidden = false;
+  const box = viztip.getBoundingClientRect();
+  viztip.style.left = `${Math.min(x + 14, innerWidth - box.width - 8)}px`;
+  viztip.style.top = `${Math.max(8, y - box.height - 12)}px`;
+  const hair = target.ownerSVGElement?.querySelector(".xhair");
+  if (hair && target.dataset.cx) {
+    hair.setAttribute("x1", target.dataset.cx);
+    hair.setAttribute("x2", target.dataset.cx);
+    hair.setAttribute("visibility", "visible");
+  }
+}
+function hideTip(target) {
+  viztip.hidden = true;
+  target?.ownerSVGElement?.querySelector(".xhair")?.setAttribute("visibility", "hidden");
+}
+document.addEventListener("pointermove", (e) => {
+  const t = e.target.closest?.("[data-tip]");
+  t ? showTip(t, e.clientX, e.clientY) : !viztip.hidden && hideTip(document.querySelector(".xhair[visibility=visible]"));
+});
+document.addEventListener("focusin", (e) => {
+  const t = e.target.closest?.("[data-tip]");
+  if (!t) return;
+  const b = t.getBoundingClientRect();
+  showTip(t, b.left + b.width / 2, b.top + 20);
+});
+document.addEventListener("focusout", (e) => e.target.closest?.("[data-tip]") && hideTip(e.target));
 
 function tableHtml(rows, limit) {
   const cols = Object.keys(rows[0]);
@@ -387,6 +618,28 @@ function tableHtml(rows, limit) {
 }
 
 const stepCount = (n) => `${n} step${n === 1 ? "" : "s"}`;
+const isTool = (s) => !s.kind || s.kind === "tool";
+const tokens = (n) => n >= 10000 ? `${trim((n / 1000).toFixed(1))}k` : n.toLocaleString("en-US");
+const WINDOWS = { five_hour: "5-hour window", seven_day: "7-day window", seven_day_opus: "7-day Opus", seven_day_sonnet: "7-day Sonnet", overage: "Overage" };
+
+/** A card with tokens and cost per model, timings, and how much of each plan window is used. */
+function usageHtml(ans) {
+  const u = ans.usage;
+  const row = (name, m) => `<tr><td>${escapeHtml(name)}</td>${[m.input_tokens, m.cache_read_tokens, m.cache_write_tokens, m.output_tokens, m.thinking_tokens]
+    .map((n) => `<td class="num">${n.toLocaleString("en-US")}</td>`).join("")}<td class="num">$${m.cost_usd.toFixed(4)}</td></tr>`;
+  const head = ["Model", "Input", "Cache read", "Cache write", "Output", "of which thinking", "Cost"]
+    .map((h, i) => `<th class="${i ? "num" : ""}">${h}</th>`).join("");
+  const rows = u.models.map((m) => row(m.model, m)).join("") + (u.models.length > 1 ? row("Total", u) : "");
+  const time = [u.duration_ms && `${(u.duration_ms / 1000).toFixed(1)} s in all`, u.api_duration_ms && `${(u.api_duration_ms / 1000).toFixed(1)} s of model time`,
+    u.turns && `${u.turns} model turn${u.turns === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+  const limits = (ans.limits || []).map((l) => `<div class="limit ${escapeHtml(l.status)}"><span>${escapeHtml(WINDOWS[l.window] || l.window.replace(/_/g, " "))}</span>`
+    + `<span class="meter"><span style="width:${Math.min(100, l.used_pct ?? 0)}%"></span></span>`
+    + `<span>${l.used_pct == null ? "–" : `${l.used_pct}% used`}${l.resets_at ? ` <time>resets ${escapeHtml(new Date(l.resets_at * 1000).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }))}</time>` : ""}</span></div>`).join("");
+  return `<div class="card usage"><h4>Usage</h4>`
+    + (u.models.length ? `<div class="tablewrap"><table class="rows"><tr>${head}</tr>${rows}</table></div>` : "")
+    + (time ? `<div class="foot">${time}</div>` : "")
+    + (limits ? `<h4>Plan usage</h4><div class="limits">${limits}</div>` : "") + "</div>";
+}
 
 /** Show a tool's input as key: value lines, with multi-line text such as SQL on lines of its own. */
 function formatInput(args) {
@@ -399,8 +652,12 @@ function formatInput(args) {
 function summary(ans, live, done) {
   const steps = ans.steps;
   if (live && !done) {
+    if (ans.draft) return "Writing the answer…";
+    if (ans.thinking_estimate) return `Thinking… ~${ans.thinking_estimate.toLocaleString("en-US")} tokens`;
     const last = steps[steps.length - 1];
-    return last ? `Working · ${last.tool.replace(/_/g, " ")}${last.result ? "" : "…"}` : "Thinking…";
+    if (!last || last.kind === "thinking") return "Thinking…";
+    if (!isTool(last)) return "Working…";
+    return `Working · ${last.tool.replace(/_/g, " ")}${last.result ? "" : "…"}`;
   }
   const n = (t) => steps.filter((s) => s.tool === t).length;
   const files = (...tools) => new Set(steps.filter((s) => tools.includes(s.tool)).map((s) => s.full_input.file_path)).size;
@@ -413,7 +670,8 @@ function summary(ans, live, done) {
   if (defs) parts.push(`looked up ${defs} definition${defs > 1 ? "s" : ""}`);
   if (n("run_query")) parts.push(`ran ${count(n("run_query"), "query", "queries")}`);
   if (n("delegate")) parts.push("handed the write-up to the report writer");
-  const s = parts.length ? parts.join(" · ") : stepCount(steps.length);
+  if (n("thinking")) parts.push(`thought ${count(n("thinking"), "time", "times")}`);
+  const s = parts.length ? parts.join(" · ") : stepCount(steps.filter(isTool).length);
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
@@ -421,11 +679,27 @@ function summary(ans, live, done) {
 function draw(node, ans, live, elapsed) {
   const done = Boolean(ans.text);
   const parts = [];
+  // Follow-ups the server has taken in, then any this page sent that it hasn't reported yet.
+  const sent = [...(ans.followups || []), ...(node._sent || []).slice((ans.followups || []).length)];
+  const queued = node._queued || [];
+  if (sent.length || queued.length) {
+    parts.push(`<div class="followups">${sent.map((f) => `<div class="q"><small>sent while it worked</small>${escapeHtml(f)}</div>`).join("")}`
+      + `${queued.map((f) => `<div class="q queued"><small>asked next, once this answer is done</small>${escapeHtml(f)}</div>`).join("")}</div>`);
+  }
   if (ans.steps.length) {
     const items = ans.steps.map((s, i) => {
+      if (!isTool(s)) {
+        // A thought or a note: its first line, opening to the full text.
+        const mark = s.kind === "thinking" ? ["think", "∴"] : ["note", "›"];
+        const open = node._openSteps?.has(i);
+        const head = `<span class="thought">${s.kind === "thinking" ? "Thinking: " : ""}${escapeHtml(s.input)}</span>`;
+        const detail = open ? `<div class="detail"><pre class="prose">${escapeHtml(s.full_output)}</pre></div>` : "";
+        return `<li><span class="mark ${mark[0]}">${mark[1]}</span><button type="button" class="stepbtn" data-step="${i}" aria-expanded="${Boolean(open)}">${head}</button>${detail}</li>`;
+      }
       const mark = !s.result && live && !done ? ["wait", "…"] : s.ok ? ["ok", "✓"] : ["bad", "✗"];
       const call = `<b>${escapeHtml(s.tool)}</b>${s.input ? `(${escapeHtml(s.input)})` : ""}`;
       const head = `<span class="call">${call}</span>${s.result ? ` <span class="res">→ ${escapeHtml(s.result)}</span>` : ""}`
+        + (s.meta ? ` <span class="res">· ${escapeHtml(s.meta)}</span>` : "")
         + (s.by === "app" ? ` <span class="by" title="Run by the app's own code, not by Claude">app</span>` : "");
       const hasDetail = Object.keys(s.full_input || {}).length || s.full_output;
       if (!hasDetail) return `<li><span class="mark ${mark[0]}">${mark[1]}</span><span>${head}</span></li>`;
@@ -439,16 +713,20 @@ function draw(node, ans, live, elapsed) {
     const open = node.dataset.trail ? node.dataset.trail === "open" : live && !done;
     parts.push(`<div class="trail ${open ? "open" : ""} ${live && !done ? "live" : ""}"><button type="button" aria-expanded="${open}"><span class="dot" aria-hidden="true"></span>${escapeHtml(summary(ans, live, done))}<span class="chev" aria-hidden="true">›</span></button><ol>${items}</ol></div>`);
   } else if (live && !done && !ans.blocked) {
-    parts.push(`<div class="trail live"><div class="trail-wait"><span class="dot" aria-hidden="true"></span>Thinking…</div></div>`);
+    parts.push(`<div class="trail live"><div class="trail-wait"><span class="dot" aria-hidden="true"></span>${escapeHtml(summary(ans, live, done))}</div></div>`);
   }
+  if (live && !done && ans.draft) parts.push(`<div class="text streaming">${markdown(ans.draft)}</div>`);
   if (ans.blocked) parts.push(`<div class="notice"><b>Not answered</b>Refused because ${escapeHtml(ans.blocked)}.</div>`);
+  if (ans.stopped && done) parts.push(`<div class="notice"><b>Stopped</b>You stopped this answer. What it had done is kept, so you can ask it to carry on.</div>`);
+  if (done && ans.warnings?.length) parts.push(`<div class="notice warnings"><b>Something to know</b><ul>${ans.warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join("")}</ul></div>`);
   if (ans.text) parts.push(`<div class="text">${markdown(ans.text)}</div>`);
   if (ans.definitions.length) parts.push(`<div class="defs"><span>Definitions used</span>${ans.definitions.map((d) => `<span class="pill">${inline(d)}</span>`).join("")}</div>`);
   if (ans.choices.length && done) parts.push(`<div class="choices">${ans.choices.map((c) => `<button type="button" data-choice="${escapeHtml(c)}">${escapeHtml(c)}</button>`).join("")}</div>`);
   if (done && ans.rows?.length && ans.chart) {
     const xName = escapeHtml(label(ans.chart.x).replace(/^[A-Z][a-z]/, (c) => c.toLowerCase()));
     const note = ans.chart.partial_last ? `<span class="note">· last ${xName} not complete yet</span>` : "";
-    parts.push(`<div class="card chart"><h4>${escapeHtml(label(ans.chart.y[0]))} by ${xName}${note}</h4>${chartSvg(ans.rows, ans.chart, node.clientWidth || 640)}</div>`);
+    const title = ans.chart.title ? escapeHtml(ans.chart.title) : `${escapeHtml(label(ans.chart.y[0]))} by ${xName}`;
+    parts.push(`<div class="card chart"><h4>${title}${note}</h4>${chartSvg(ans.rows, ans.chart, node.clientWidth || 640)}</div>`);
   }
   if (done && ans.rows?.length) {
     const limit = node.dataset.all ? ans.rows.length : 6;
@@ -456,13 +734,19 @@ function draw(node, ans, live, elapsed) {
   }
   if (done) {
     const meta = [];
-    if (ans.steps.length) meta.push(stepCount(ans.steps.length));
-    if (elapsed >= 1000) meta.push(`${Math.round(elapsed / 1000)} s`);
+    const toolSteps = ans.steps.filter(isTool).length;
+    if (toolSteps) meta.push(stepCount(toolSteps));
+    const seconds = elapsed || ans.usage?.duration_ms || 0;
+    if (seconds >= 1000) meta.push(`${Math.round(seconds / 1000)} s`);
+    if (ans.model) meta.push(escapeHtml(ans.model));
     if (ans.usage) meta.push(`$${ans.usage.cost_usd.toFixed(3)}`);
+    const used = ans.usage ? ans.usage.input_tokens + (ans.usage.cache_read_tokens || 0) + (ans.usage.cache_write_tokens || 0) + ans.usage.output_tokens : 0;
+    if (used) meta.push(`<button type="button" class="showusage">${tokens(used)} tokens ${node.dataset.usage ? "⌃" : "⌄"}</button>`);
     if (ans.trace_url) meta.push(`<a href="${escapeHtml(ans.trace_url)}" target="_blank" rel="noopener">Open trace</a>`);
     if (ans.sql) meta.push(`<button type="button" class="showsql">${node.dataset.sql ? "Hide SQL" : "Show SQL"}</button>`);
     if (meta.length) parts.push(`<div class="meta">${meta.join("<span>·</span>")}</div>`);
     if (ans.sql && node.dataset.sql) parts.push(`<pre class="sql">${escapeHtml(ans.sql)}</pre>`);
+    if (used && node.dataset.usage) parts.push(usageHtml(ans));
   }
   node.innerHTML = parts.join("");
   node._last = [ans, live, elapsed];
@@ -487,6 +771,7 @@ chat.addEventListener("click", (e) => {
     return;
   }
   if (e.target.closest(".more")) { turn.dataset.all = "1"; draw(turn, ...turn._last); return; }
+  if (e.target.closest(".showusage")) { if (turn.dataset.usage) delete turn.dataset.usage; else turn.dataset.usage = "1"; draw(turn, ...turn._last); return; }
   if (e.target.closest(".showsql")) { turn.dataset.sql ? delete turn.dataset.sql : (turn.dataset.sql = "1"); draw(turn, ...turn._last); return; }
   const choice = e.target.closest("[data-choice]");
   if (choice && !busy) ask(choice.dataset.choice);
@@ -562,16 +847,77 @@ function showLog(open) {
   try { localStorage.setItem("msglog", open ? "1" : ""); } catch {}
 }
 
-async function ask(question) {
-  question = question.trim();
-  if (!question || busy) return;
-  busy = true; syncSend();
+/** Add a question and an empty answer under it, and return the answer's node. */
+function addTurn(question) {
   if (!turns++) chat.innerHTML = "";
   const turn = document.createElement("section");
   turn.className = "turn";
   turn.innerHTML = `<div class="q">${escapeHtml(question)}</div><div class="a"></div>`;
   chat.appendChild(turn);
-  const node = turn.querySelector(".a");
+  return turn.querySelector(".a");
+}
+
+const api = (path, init) => fetch(path, init).then((res) => {
+  if (!res.ok) throw Object.assign(new Error(`${res.status} ${res.statusText}`), { status: res.status });
+  return res.json();
+});
+const when = (iso) => iso ? new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "";
+
+/** List this browser's chats in the drawer, marking the one on screen. */
+async function refreshChats() {
+  const list = await api(`/api/chats?user=${encodeURIComponent(user)}`).catch(() => []);
+  $("chatitems").innerHTML = list.length
+    ? list.map((c) => `<div class="chatitem${c.chat_id === chatId ? " current" : ""}">`
+        + `<button type="button" class="open" data-open="${escapeHtml(c.chat_id)}"><span class="title">${escapeHtml(c.title)}</span>`
+        + `<span class="when">${escapeHtml(when(c.updated_at))}${c.forked_from ? " · fork" : ""}</span></button>`
+        + `<button type="button" class="forkbtn" data-fork="${escapeHtml(c.chat_id)}" title="Copy into a new chat">Fork</button></div>`).join("")
+    : `<div class="msglog-empty">No chats yet. Ask a question to start one.</div>`;
+}
+
+/** Draw a saved chat's turns and carry on in it; false when the server has no such chat. */
+async function openChat(id) {
+  let saved;
+  try { saved = await api(`/api/chats/${encodeURIComponent(id)}?user=${encodeURIComponent(user)}`); }
+  catch { return false; }
+  chatId = id;
+  try { sessionStorage.setItem("chat", id); } catch {}
+  turns = 0; showEmpty(); clearLog();
+  for (const t of saved.turns) draw(addTurn(t.question), t.answer, false, 0);
+  syncFork();
+  chat.lastElementChild?.scrollIntoView({ block: "start" });
+  return true;
+}
+
+/** Copy a chat into a new one and open it: both can then carry on separately. */
+async function forkChat(id) {
+  if (busy) return;
+  try {
+    const copy = await api(`/api/chats/${encodeURIComponent(id)}/fork`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user }),
+    });
+    await openChat(copy.chat_id);
+    $("status").textContent = "Forked into a new chat.";
+  } catch (err) {
+    $("status").textContent = `Couldn't fork the chat: ${err.message}.`;
+  }
+  refreshChats();
+}
+
+function showChats(open) {
+  $("chatlist").hidden = !open;
+  $("chats").setAttribute("aria-expanded", String(open));
+  if (open) refreshChats();
+}
+
+const syncFork = () => { $("fork").hidden = !turns || busy; };
+
+async function ask(question) {
+  question = question.trim();
+  if (!question || busy) return;
+  busy = true; syncSend(); syncFork();
+  const node = addTurn(question);
+  liveNode = node;
+  const turn = node.parentElement;
   turn.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   const started = performance.now();
   const stop = (current = new AbortController());
@@ -593,22 +939,85 @@ async function ask(question) {
     node.innerHTML = `<div class="notice"><b>Something went wrong</b>${escapeHtml(err.message)}</div>`;
     $("status").textContent = "Something went wrong.";
   } finally {
-    if (current === stop) { current = null; busy = false; syncSend(); input.focus(); }
+    if (current === stop) {
+      current = null; busy = false; liveNode = null; syncSend(); syncFork(); input.focus(); refreshChats();
+      // Follow-ups that came too late to steer this answer are asked now, in order.
+      const next = (node._queued || []).shift();
+      if (next) { if (node._last) draw(node, ...node._last); ask(next); }
+    }
   }
+}
+
+let liveNode = null;
+const chatPath = (action) => `/api/chats/${encodeURIComponent(chatId)}/${action}`;
+const post = (path, body) => fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+/** Send a message into the answer being worked on; if it's too late to steer, ask it next. */
+async function followUp(message) {
+  const node = liveNode;
+  if (!node) return;
+  (node._sent ??= []).push(message);
+  if (node._last) draw(node, ...node._last);
+  const res = await post(chatPath("follow-up"), { user, message }).catch(() => null);
+  if (res?.ok) { $("status").textContent = "Sent: the agent takes it in at its next step."; return; }
+  node._sent.pop();
+  if (res?.status === 422) {
+    const { detail } = await res.json();
+    $("status").textContent = `Not sent: refused because ${detail}.`;
+    if (node._last) draw(node, ...node._last);
+    return;
+  }
+  // Too late for this answer (or it just finished): queue it as the next question.
+  if (busy && liveNode === node) {
+    (node._queued ??= []).push(message);
+    $("status").textContent = "The answer is already being written, so this is asked next.";
+    if (node._last) draw(node, ...node._last);
+  } else {
+    ask(message);
+  }
+}
+
+/** Interrupt the answer; the stream ends by itself with what it had so far. */
+async function stopAnswer() {
+  if (!busy) return;
+  $("status").textContent = "Stopping…";
+  if (liveNode) liveNode._queued = [];
+  await post(chatPath("stop"), { user }).catch(() => {});
 }
 
 $("form").addEventListener("submit", (e) => {
   e.preventDefault();
-  if (busy || !input.value.trim()) return;
-  const q = input.value; input.value = ""; resize(); ask(q);
+  const q = input.value.trim();
+  if (busy && !q) return stopAnswer();
+  if (!q) return;
+  input.value = ""; resize(); syncSend();
+  if (busy) followUp(q); else ask(q);
 });
 input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("form").requestSubmit(); } });
 const resize = () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 160) + "px"; };
-const syncSend = () => { send.disabled = busy || !input.value.trim(); };
+/** The button sends; while an answer is worked on it steers it with what's typed, or stops it. */
+const syncSend = () => {
+  const typed = Boolean(input.value.trim()), stopping = busy && !typed;
+  send.disabled = !busy && !typed;
+  send.classList.toggle("stop", stopping);
+  send.querySelector(".icon-send").toggleAttribute("hidden", stopping);
+  send.querySelector(".icon-stop").toggleAttribute("hidden", !stopping);
+  send.setAttribute("aria-label", stopping ? "Stop the answer" : busy ? "Send to steer the answer" : "Send");
+  input.placeholder = busy ? "Steer the answer…" : "Ask a question…";
+  $("hint").textContent = busy ? "Type to steer the answer while it works, or press stop." : "Open the steps to see how it got there.";
+};
 input.addEventListener("input", () => { resize(); syncSend(); });
 $("new").addEventListener("click", () => {
-  current?.abort(); current = null; busy = false;
-  chatId = freshChatId(); turns = 0; showEmpty(); clearLog(); syncSend(); input.focus();
+  current?.abort(); current = null; busy = false; liveNode = null;
+  chatId = freshChatId(); turns = 0; showEmpty(); clearLog(); syncSend(); syncFork(); refreshChats(); input.focus();
+});
+$("chats").addEventListener("click", () => showChats($("chatlist").hidden));
+$("fork").addEventListener("click", () => forkChat(chatId));
+$("chatitems").addEventListener("click", async (e) => {
+  const fork = e.target.closest("[data-fork]");
+  if (fork) return forkChat(fork.dataset.fork);
+  const open = e.target.closest("[data-open]");
+  if (open && !busy && open.dataset.open !== chatId) { await openChat(open.dataset.open); refreshChats(); }
 });
 $("log").addEventListener("click", () => showLog($("msglog").hidden));
 let resizing;
@@ -619,6 +1028,7 @@ addEventListener("resize", () => {
 
 showEmpty();
 clearLog();
+openChat(chatId);
 try { showLog(localStorage.getItem("msglog") === "1"); } catch {}
 syncSend();
 input.focus();
