@@ -9,6 +9,8 @@ from pydantic import BaseModel
 
 from agent.guard.log import DecisionLog
 from agent.utils.briefs import Briefs
+from agent.utils.chats import ChatHistory
+from agent.utils.live import LiveAnswers
 from agent.utils.sessions import Sessions
 from agent.utils.warehouse import Warehouse
 
@@ -18,6 +20,7 @@ class Settings(BaseModel):
     prompts_dir: Path = Path("agent/prompts")
     docs_dir: Path = Path("docs")
     sessions_file: Path = Path(".sessions.json")
+    chats_dir: Path = Path(".chats")
     decisions_file: Path = Path(".decisions.jsonl")
     traces_dir: Path = Path(".traces")
     max_rows: int = 50
@@ -26,6 +29,8 @@ class Settings(BaseModel):
     max_turns: int = 20
     max_budget_usd: float = 0.50
     facts_kept: int = 5
+    title_length: int = 60
+    follow_up_wait_s: float = 30.0
 
     @classmethod
     def from_environment(cls) -> "Settings":
@@ -39,17 +44,22 @@ class Context:
     sessions: Sessions
     briefs: Briefs
     decisions: DecisionLog
+    chats: ChatHistory
+    live: LiveAnswers
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "Context":
+        sessions = Sessions(settings.sessions_file)
         return cls(
             settings=settings,
             warehouse=Warehouse(
                 settings.database_url, settings.max_rows, settings.timeout_s
             ),
-            sessions=Sessions(settings.sessions_file),
+            sessions=sessions,
             briefs=Briefs(settings.prompts_dir, settings.docs_dir),
             decisions=DecisionLog(settings.decisions_file),
+            chats=ChatHistory(sessions, settings.chats_dir),
+            live=LiveAnswers(),
         )
 
     def close(self) -> None:

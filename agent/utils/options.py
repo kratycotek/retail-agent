@@ -9,6 +9,7 @@ from agent.utils.turns import reply_schema
 
 REPORT_WRITER = "report-writer"
 WAIT_FOR_SUBAGENTS = {"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1"}
+ECHO_USER_MESSAGES: dict[str, str | None] = {"replay-user-messages": None}
 
 
 def agent_options(context: Context, resume: str | None) -> ClaudeAgentOptions:
@@ -27,6 +28,9 @@ def agent_options(context: Context, resume: str | None) -> ClaudeAgentOptions:
         permission_mode="dontAsk",
         setting_sources=[],
         resume=resume,
+        thinking={"type": "adaptive", "display": "summarized"},
+        include_partial_messages=True,
+        extra_args=ECHO_USER_MESSAGES,
         max_turns=context.settings.max_turns,
         max_budget_usd=context.settings.max_budget_usd,
         env=WAIT_FOR_SUBAGENTS,
