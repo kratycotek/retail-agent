@@ -61,6 +61,17 @@ numbers survive the CLI summarising a long session.
 
 Every guard decision lands in `.decisions.jsonl`, and every answer leaves a trace at `/traces/<id>`.
 
+## In the chat
+
+- **The answer streams in** word by word, with Claude's thinking, notes and each query as steps.
+- **Steer or stop it**: a message sent while the agent works goes into the same answer, after the
+  input guard has checked it; Stop keeps what it had done so far.
+- **Charts** of the rows: lines over time, bars across categories, pies for shares, several series to
+  compare, dotted comparisons such as last year, and call-outs such as "Sales peaked here" or "Today".
+- **Past chats**: reopen any of yours as it was, or fork one to try another direction; the original
+  stays as it was.
+- **What it cost**: tokens and cost per model, time, and your plan's usage windows.
+
 ## What masking misses
 
 The masks hold because Snowflake applies them to the columns, so a renamed column (`FULL_NM AS who`)
@@ -87,6 +98,12 @@ agent/guard/log.py         the decision log, and the analytics team's hand-offs
 agent/utils/warehouse.py   the one read-only Snowflake session, row cap and time limit
 agent/utils/tools.py       run_query, the agent's only tool
 agent/utils/turns.py       the Answer, built from the message stream, and the reply schema
+agent/utils/steps.py       Claude's tool calls, thoughts and notes as the chat's steps
+agent/utils/draft.py       the reply as it streams in, word by word
+agent/utils/charts.py      the reply's chart, checked against its rows
+agent/utils/insights.py    model, tokens and cost per model, time and plan limits
+agent/utils/chats.py       past chats: list, reopen and fork
+agent/utils/live.py        answers in progress, for follow-ups and stop
 agent/utils/options.py     the agent's options and the report writer
 agent/utils/sessions.py    each chat's session, private to its owner, fresh after a reload
 agent/utils/briefs.py      the briefs, with docs/ pasted in
