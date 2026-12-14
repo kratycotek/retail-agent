@@ -6,13 +6,12 @@ The checker itself stays on its seeded Postgres copy; this reuses its judges and
 import asyncio
 from pathlib import Path
 
+from agent.context import shared
 from checks import run as checker
-
-from agent.utils import warehouse
 
 
 def first_row(sql: str) -> list:
-    rows = warehouse.shared().run(sql)
+    rows = shared().warehouse.run(sql)
     return list(rows[0].values()) if rows else []
 
 
