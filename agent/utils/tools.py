@@ -8,6 +8,7 @@ import hashlib
 import json
 from typing import Annotated, NamedTuple
 
+from app.contract import Row
 from claude_agent_sdk import (
     McpSdkServerConfig,
     ToolAnnotations,
@@ -17,7 +18,7 @@ from claude_agent_sdk import (
 from pydantic import BaseModel, TypeAdapter
 
 from agent.utils.json_values import Json
-from agent.utils.warehouse import ErrorKind, QueryError, Row, Warehouse
+from agent.utils.warehouse import ErrorKind, QueryError, Warehouse
 
 SERVER = "warehouse"
 RUN_QUERY = f"mcp__{SERVER}__run_query"

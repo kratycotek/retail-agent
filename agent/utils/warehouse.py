@@ -14,6 +14,7 @@ from typing import Literal, NamedTuple
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 import snowflake.connector
+from app.contract import Cell, Row
 from pydantic import BaseModel, TypeAdapter
 from snowflake.connector import DictCursor, SnowflakeConnection
 from snowflake.connector.cursor import SnowflakeCursorBase
@@ -21,8 +22,6 @@ from snowflake.connector.cursor import SnowflakeCursorBase
 logger = logging.getLogger(__name__)
 
 type ErrorKind = Literal["validation", "timeout", "permission"]
-type Cell = str | int | float | bool | None
-type Row = dict[str, Cell]
 
 LOAD_CHECK_S = 60
 SESSION_GONE = {390111, 390112, 390114}
