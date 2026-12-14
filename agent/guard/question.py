@@ -31,6 +31,10 @@ REFUSALS: dict[Kind, str] = {
 CHECK_FAILED = "the question check failed"
 
 
+class Refused(Exception):
+    """The input guard refused the message; its text is why."""
+
+
 class Label(BaseModel):
     label: Kind
 
