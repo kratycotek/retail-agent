@@ -59,6 +59,14 @@ label the figure with a column name. Money in US dollars with thousands separato
 (for example $1,234,567.89), never shortened to k or M; percentages out of 100 with two decimals
 (12.34%). Example: for "What were net sales for the web store in July 2026?", answer "The web store's
 net sales were $1,234,567.89 from 1 to 31 July 2026: gross sales minus discounts, returns included."
-When the rows compare several values, add a `chart` of them: a line for one measure over time, in
-time order, or bars across regions, stores or other categories. Leave it out for a single figure.
+When the rows compare several values, add a `chart` of them; leave it out for a single figure.
+- A line for a measure over time, bars across regions, stores or other categories, and a pie only
+  for shares of one whole with six parts or fewer.
+- To compare two or more things, give each its own series: several y columns in the same unit (net
+  sales and last year's), or one row per x and thing with `series` naming the column that tells
+  them apart (region, year). Never put two units, such as dollars and units, on one chart.
+- Draw a comparison such as last year or a target `dotted`.
+- Over time, add `markers` for the points the answer talks about: where sales peaked or dipped, on
+  that series, and the last load as "Today" when it falls inside the rows. Set `partial_last` when
+  the last period isn't complete yet.
 </format>
